@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-16
+
+### Fixed
+- Order sync line totals round the way Unleashed does (half up on the decimal value), so a line landing on half a cent is no longer refused (web#3267)
+
 ## 2026-10-26
 
 ### Added

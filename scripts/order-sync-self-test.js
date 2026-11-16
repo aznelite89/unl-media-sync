@@ -149,6 +149,13 @@ const order3234 = normaliseOrder({
   const odd = normaliseOrder({ lineItems: { nodes: [lineItem({ sku: 'Z', quantity: 1, unit: 100, discount: 12.34, weight: 1 })] } }).lineItems[0];
   assert.equal(planLineItem(odd, product('Z', UNLEASHED_UOM.EACH, 1), 0.1).lines[0].DiscountRate, 0.1234);
 
+  // web#3267: 3.05 g @ 211/g less 10% is 579.195, which Unleashed rounds up to 579.20
+  // (binary rounding gave 579.19 and Unleashed refused the order)
+  const halfCent = normaliseOrder({ lineItems: { nodes: [lineItem({ sku: '18KGDY04042CM', quantity: 1, unit: 643.55, discount: 64.36, weight: 3.05 })] } }).lineItems[0];
+  const halfCentLine = planLineItem(halfCent, product('18KGDY04042CM', UNLEASHED_UOM.WEIGHT, 3.05, 211), 0.1).lines[0];
+  assert.deepEqual([halfCentLine.OrderQuantity, halfCentLine.UnitPrice, halfCentLine.DiscountRate, halfCentLine.LineTotal, halfCentLine.LineTax], [3.05, 211, 0.1, 579.2, 57.92]);
+  assert.equal(round2(1.005), 1.01);
+
   // Sold each, quantity 2 → one line, quantity 2 (web#3233: 9KER595 × 2)
   const each = normaliseOrder({ lineItems: { nodes: [lineItem({ sku: '9KER595', quantity: 2, unit: 272.22, discount: 0, weight: 2.04 })] } }).lineItems[0];
   const eachPlan = planLineItem(each, product('9KER595', UNLEASHED_UOM.EACH, 2.04), 0.1);

@@ -23,15 +23,35 @@ import {
 
 const CENTS = 100;
 const RATE_PLACES = 10_000;
+/** Significant digits a double holds reliably; rounding to these removes binary noise. */
+const FLOAT_SAFE_DIGITS = 12;
 /** Dollars the listed per-gram price × weight may differ from the website price and still be used. */
 const PER_GRAM_TOLERANCE = 0.02;
 
+/**
+ * Rounds half up on the decimal value, not the binary one: 3.05 × 211 × 0.9 is
+ * 579.195 but is held as 579.19499…, which plain Math.round sends down to
+ * 579.19 while Unleashed (decimal arithmetic) says 579.20 and refuses the order.
+ */
+function roundDecimal(value, scale) {
+  return Math.round(Number((Number(value) * scale).toPrecision(FLOAT_SAFE_DIGITS))) / scale;
+}
+
 export function round2(value) {
-  return Math.round((Number(value) + Number.EPSILON) * CENTS) / CENTS;
+  return roundDecimal(value, CENTS);
 }
 
 export function round4(value) {
-  return Math.round((Number(value) + Number.EPSILON) * RATE_PLACES) / RATE_PLACES;
+  return roundDecimal(value, RATE_PLACES);
+}
+
+/**
+ * A line total the way Unleashed calculates it, which it checks to the cent:
+ * discounted unit price = unit price × (1 − discount rate) rounded to 4 places,
+ * then quantity × discounted unit price rounded to 2 places.
+ */
+export function lineTotalFor(orderQuantity, unitPrice, discountRate) {
+  return round2(orderQuantity * round4(unitPrice * (1 - discountRate)));
 }
 
 function money(set) {
@@ -158,7 +178,7 @@ export function planLineItem(item, product, taxRate) {
 
   const reference = { Guid: product.Guid, ProductCode: product.ProductCode };
   const line = (orderQuantity, unitPrice) => {
-    const lineTotal = round2(orderQuantity * unitPrice * (1 - discountRate));
+    const lineTotal = lineTotalFor(orderQuantity, unitPrice, discountRate);
     return {
       Product: reference,
       OrderQuantity: orderQuantity,
