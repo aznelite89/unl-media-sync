@@ -177,9 +177,34 @@ export function lookbackIso(hours, nowMs = Date.now()) {
   return new Date(nowMs - hours * ONE_HOUR_MS).toISOString();
 }
 
+/** Ids of recorded orders that are still waiting (not settled). */
+export function heldOrderIds(state) {
+  return Object.values(state.orders ?? {})
+    .filter((entry) => entry?.id && !ORDER_SYNC_DONE_OUTCOMES.includes(entry.outcome))
+    .map((entry) => entry.id);
+}
+
+/**
+ * Waiting orders that have aged out of the lookback window. Without these a
+ * held order is dropped for good once it is older than the window, even after
+ * the office fixes what held it.
+ */
+async function loadHeldOrders({ shopify, state, listed, log }) {
+  const listedIds = new Set(listed.map((node) => node.id));
+  const held = [];
+  for (const id of heldOrderIds(state)) {
+    if (listedIds.has(id)) continue;
+    const node = await shopify.getOrder(id);
+    if (node) held.push(node);
+    else log.warn?.(`order sync: held order ${id} is no longer in Shopify`);
+  }
+  return held;
+}
+
 /**
  * One pass: every Shopify order created in the window that is not already
- * settled is imported, and the state is saved.
+ * settled is imported, plus every older order still waiting, and the state is
+ * saved.
  *
  * @param {{
  *   shopify: object, unleashed: object, store: object, config: object, log: object,
@@ -189,7 +214,8 @@ export function lookbackIso(hours, nowMs = Date.now()) {
 export async function syncOrders({ shopify, unleashed, store, config, log, apply, sinceIso, notify = true }) {
   const since = sinceIso ?? lookbackIso(config.orderSync.lookbackHours);
   const { state, etag } = await store.load();
-  const nodes = await shopify.listOrdersCreatedSince(since);
+  const recent = await shopify.listOrdersCreatedSince(since);
+  const nodes = [...recent, ...(await loadHeldOrders({ shopify, state, listed: recent, log }))];
   const nowIso = new Date().toISOString();
   const results = [];
   const fresh = [];

@@ -400,7 +400,7 @@ Copy the returned `signatureKey` — **shown once** — into the app setting
 | `weeklyDuplicateAudit` | timer, Sun 23:00 UTC (Mon 09:00 AEST) | whole-store duplicate census: the same picture on one product twice |
 | `weeklyMissingImages` | timer, Sun 23:30 UTC (Mon 09:30 AEST) | emails the office the products created in Unleashed in the last 12 months that have no image ([Products without images](#products-without-images)) |
 | `shopifyOrderWebhook` | `POST /api/shopify/order-webhook` (anonymous, HMAC-verified with `SHOPIFY_WEBHOOK_SECRET`) | creates the Unleashed sales order for a new website order ([Website orders](#website-orders-shopify--unleashed), `SYNC_SHOPIFY_ORDERS`) |
-| `orderSync` | timer, every 5 min | catch-up for the order webhook: any website order from the last `ORDER_SYNC_LOOKBACK_HOURS` not yet in Unleashed is created; held orders are retried. No-op until the setting is `true` |
+| `orderSync` | timer, every 5 min | catch-up for the order webhook: any website order from the last `ORDER_SYNC_LOOKBACK_HOURS` not yet in Unleashed is created; held orders are retried on every pass, however old, until they are created or cancelled. No-op until the setting is `true` |
 | `customerUpkeep` | timer, every 15 min | undoes what the Shopify connector does to Unleashed customers on a website order: puts back wiped Notes ([Customer notes guard](#customer-notes-guard), `GUARD_CUSTOMER_NOTES`), then copies City into an empty Suburb ([Customer suburb fill](#customer-suburb-fill), `FILL_CUSTOMER_SUBURB`). Each part is a no-op until its setting is `true` |
 | `newArrivals` | timer, 18:15 UTC (04:15 AEST) | keeps the New Arrivals collection to products created in Unleashed in the last six months ([New Arrivals](#new-arrivals), `SYNC_NEW_ARRIVALS`). No-op until the setting is `true` |
 | `imageDriftSweep` | timer, 17:00 UTC (03:00 AEST) | syncs every product whose Unleashed images differ from what Shopify received, whatever `LastModifiedOn` says ([Images Unleashed never reports](#images-unleashed-never-reports)) |
@@ -634,13 +634,20 @@ Unleashed, no email goes to the office, and the webhook only acknowledges delive
 `node scripts/order-sync-cli.js --shadow-report` prints the tally; `--shadow 72h` runs one pass by
 hand. Unlike `DRY_RUN`, shadow mode leaves the image sync running.
 
-**Cutover.** Once the shadow verdicts are clean:
+**Cutover (done 6 Nov 2026).**
 
-1. Hub → Shopify → Configuration: **Customer Synchronization off**; **Shopify Order Status =
-   Fulfilled** (fulfilment sync is off, so the hub never sees a fulfilled order and imports nothing;
-   a duplicate `web#NNNN` would be refused by Unleashed anyway). Save. Product and stock sync stay on.
-2. Set `SHOPIFY_WEBHOOK_SECRET`, register the webhook, then `ORDER_SYNC_SHADOW=false`. The notes
-   guard keeps running as a backstop.
+1. Hub → Shopify → Configuration: **Customer Synchronization off**; **Shopify Order Status = Paid**.
+   Website orders are trade orders paid on invoice and stay `Pending` in Shopify (1 of 402 since
+   January was ever marked Paid), so the hub imports nothing. `Fulfilled` is not a safe choice: the
+   office marks every website order fulfilled in Shopify by hand. A duplicate `web#NNNN` would be
+   refused by Unleashed anyway (order numbers must be unique on create). Product and stock sync stay on.
+2. `ORDER_SYNC_SHADOW=false`. The 5-minute timer creates the orders. The notes guard keeps running
+   as a backstop.
+3. Optional, for near-instant import: set `SHOPIFY_WEBHOOK_SECRET` (the custom app's API secret key)
+   and run `scripts/register-shopify-order-webhook.js`. Not set up at cutover.
+
+**Rollback.** Hub → Shopify Order Status back to **Authorized** and Save, then `ORDER_SYNC_SHADOW=true`.
+The hub imports any website order from the last month that is not in Unleashed yet.
 
 ### Why the daily report exists
 

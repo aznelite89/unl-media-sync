@@ -1,9 +1,20 @@
 # Changelog
 
+## 2026-12-08
+
+### Fixed
+- Order sync keeps retrying a held website order after it is older than `ORDER_SYNC_LOOKBACK_HOURS`, so an order whose customer is mapped later still goes into Unleashed (web#3327)
+
 ## 2026-11-16
 
 ### Fixed
 - Order sync line totals round the way Unleashed does (half up on the decimal value), so a line landing on half a cent is no longer refused (web#3267)
+
+## 2026-11-06
+
+### Changed
+- Order sync is live: `ORDER_SYNC_SHADOW=false`, the timer creates website orders in Unleashed
+- Hub cutover setting is Shopify Order Status = Paid (not Fulfilled) with Customer Synchronization off; README cutover and rollback steps updated
 
 ## 2026-10-26
 
