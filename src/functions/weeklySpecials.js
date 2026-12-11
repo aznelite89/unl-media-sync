@@ -13,7 +13,8 @@ import { syncWeeklySpecials } from '../utils/weeklySpecials.js';
 /**
  * Picks This Week Specials every Monday: 12 each of chains & bracelets,
  * earrings, rings and pendants, from warehouse stock of suppliers Searay no
- * longer buys from, where nothing in the same bin has sold in 24 months,
+ * longer buys from, where nothing in the same bin has sold in 24 months (or of
+ * Divya, Inah and Lotus, where nothing has sold in 48),
  * oldest landed first. Moves the `weekly-special` tag, orders the collection,
  * and emails the office the picks. No-op until SYNC_WEEKLY_SPECIALS is true;
  * DRY_RUN=true reports only.

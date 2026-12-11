@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11
+
+### Changed
+- This Week Specials: Divya, Inah and Lotus stock can be picked when neither it nor anything in the same bin has sold in 48 months (`WEEKLY_SPECIALS_LONG_UNSOLD_SUPPLIERS`, `WEEKLY_SPECIALS_LONG_UNSOLD_MONTHS`)
+- This Week Specials email says sales before March 2024 are not in Unleashed
+
 ## 2026-12-08
 
 ### Fixed

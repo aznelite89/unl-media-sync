@@ -20,6 +20,8 @@ import {
   DEFAULT_NEW_ARRIVAL_MONTHS,
   DEFAULT_WEEKLY_SPECIALS_COLLECTION_HANDLE,
   DEFAULT_WEEKLY_SPECIALS_CURRENT_SUPPLIERS,
+  DEFAULT_WEEKLY_SPECIALS_LONG_UNSOLD_MONTHS,
+  DEFAULT_WEEKLY_SPECIALS_LONG_UNSOLD_SUPPLIERS,
   DEFAULT_WEEKLY_SPECIALS_MIN_PRICE,
   DEFAULT_WEEKLY_SPECIALS_PER_CATEGORY,
   DEFAULT_WEEKLY_SPECIALS_UNSOLD_MONTHS,
@@ -161,6 +163,15 @@ export function loadConfig(options = {}) {
     weeklySpecialsCurrentSuppliers: readList(
       process.env.WEEKLY_SPECIALS_CURRENT_SUPPLIERS,
       DEFAULT_WEEKLY_SPECIALS_CURRENT_SUPPLIERS,
+    ),
+    /** Suppliers whose stock must have gone `weeklySpecialsLongUnsoldMonths` without a related sale. */
+    weeklySpecialsLongUnsoldSuppliers: readList(
+      process.env.WEEKLY_SPECIALS_LONG_UNSOLD_SUPPLIERS,
+      DEFAULT_WEEKLY_SPECIALS_LONG_UNSOLD_SUPPLIERS,
+    ),
+    weeklySpecialsLongUnsoldMonths: readInt(
+      process.env.WEEKLY_SPECIALS_LONG_UNSOLD_MONTHS,
+      DEFAULT_WEEKLY_SPECIALS_LONG_UNSOLD_MONTHS,
     ),
     weeklySpecialsCollectionHandle:
       process.env.WEEKLY_SPECIALS_COLLECTION_HANDLE || DEFAULT_WEEKLY_SPECIALS_COLLECTION_HANDLE,

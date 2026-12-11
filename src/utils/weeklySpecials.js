@@ -11,7 +11,7 @@ import { sleep } from './http.js';
 import { summarise } from './logger.js';
 import { applyTagChanges, orderCollection } from './newArrivals.js';
 import { newArrivalCutoff } from './newArrivalsPlan.js';
-import { byCode, landedDates, planWeeklySpecials } from './weeklySpecialsPlan.js';
+import { byCode, landedDates, planWeeklySpecials, supplierSet } from './weeklySpecialsPlan.js';
 
 const LABEL = 'weekly specials';
 
@@ -30,7 +30,8 @@ const describeSpecial = (change) => ({
  * `config.weeklySpecialsPerCategory` products from each category, from stock
  * in the warehouse from a supplier not in `config.weeklySpecialsCurrentSuppliers`,
  * where nothing in the same bin has sold in `config.weeklySpecialsUnsoldMonths`
- * months, priced over `config.weeklySpecialsMinPrice`, oldest landed first.
+ * months (`config.weeklySpecialsLongUnsoldMonths` for stock from
+ * `config.weeklySpecialsLongUnsoldSuppliers`), priced over `config.weeklySpecialsMinPrice`, oldest landed first.
  * Then orders the collection most expensive first.
  * The collection's own rule adds "in stock", so a piece that sells mid-week
  * drops off.
@@ -51,6 +52,7 @@ export async function syncWeeklySpecials({
 }) {
   const writes = apply && !config.dryRun;
   const cutoffMs = newArrivalCutoff(nowMs, config.weeklySpecialsUnsoldMonths);
+  const longCutoffMs = newArrivalCutoff(nowMs, config.weeklySpecialsLongUnsoldMonths);
 
   // Unleashed one call at a time; it throttles bursts. Shopify alongside.
   const shopifyReads = Promise.all([shopify.listAllVariantSkus(), shopify.listProductIdsWithTag(WEEKLY_SPECIAL_TAG)]);
@@ -72,7 +74,9 @@ export async function syncWeeklySpecials({
     perCategory: config.weeklySpecialsPerCategory,
     minPrice: config.weeklySpecialsMinPrice,
     warehouseCode: config.weeklySpecialsWarehouse,
-    currentSuppliers: new Set(config.weeklySpecialsCurrentSuppliers.map((name) => name.trim().toLowerCase())),
+    currentSuppliers: supplierSet(config.weeklySpecialsCurrentSuppliers),
+    longUnsoldSuppliers: supplierSet(config.weeklySpecialsLongUnsoldSuppliers),
+    longCutoffMs,
     force,
   });
   if (plan.heldRemovals.length) {
@@ -129,6 +133,8 @@ export async function syncWeeklySpecials({
     minPrice: config.weeklySpecialsMinPrice,
     warehouse: config.weeklySpecialsWarehouse,
     currentSuppliers: config.weeklySpecialsCurrentSuppliers,
+    longUnsoldSuppliers: config.weeklySpecialsLongUnsoldSuppliers,
+    longUnsoldSince: toDay(longCutoffMs),
     scanned: products.length,
     qualifying: plan.qualifying,
     specials,

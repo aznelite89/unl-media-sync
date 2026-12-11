@@ -6,6 +6,7 @@ import {
   EMAIL_SUBJECT_TAG,
   HOURS_PER_DAY,
   LANDED_BEFORE_UNLEASHED,
+  NO_SALE_ON_RECORD,
   MISSING_IMAGES_INLINE_LIMIT,
   OUTCOME_LABEL,
   REPORT_NOTE_MAX_CHARS,
@@ -721,10 +722,12 @@ export function buildWeeklySpecialsSummary({ report }) {
   const reasons = [
     `Rules: in stock in warehouse ${report?.warehouse}; not from a current supplier ` +
       `(${(report?.currentSuppliers ?? []).join(', ')}); neither it nor anything in the same bin location ` +
-      `sold since ${report?.unsoldSince}; priced over $${report?.minPrice}; oldest landed picked first, ` +
+      `sold since ${report?.unsoldSince} (since ${report?.longUnsoldSince} for ` +
+      `${(report?.longUnsoldSuppliers ?? []).join(', ')}); priced over $${report?.minPrice}; oldest landed picked first, ` +
       'shown most expensive first. Products on the website only.',
     `Stock with no purchase order in Unleashed landed before the March 2024 setup, so it shows as ` +
-      `"${LANDED_BEFORE_UNLEASHED}" and goes first.`,
+      `"${LANDED_BEFORE_UNLEASHED}" and goes first. Sales before then are not in Unleashed either, so ` +
+      `"${NO_SALE_ON_RECORD}" means none since March 2024.`,
   ];
   for (const shortfall of shortfalls) {
     reasons.push(

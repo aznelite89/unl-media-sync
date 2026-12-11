@@ -653,7 +653,8 @@ export const WEBSITE_IMAGE_STATUS_LABEL = {
  * from each of four categories. A piece qualifies when it is in stock in the
  * main warehouse, comes from a supplier Searay no longer buys from, and
  * neither it nor any related product (same warehouse bin location) has sold in
- * 24 months, and is priced over $80. Oldest landed are picked first; the
+ * 24 months (48 for the suppliers in
+ * `DEFAULT_WEEKLY_SPECIALS_LONG_UNSOLD_SUPPLIERS`), and is priced over $80. Oldest landed are picked first; the
  * collection then shows them most expensive first.
  *
  * "Landed" is the latest purchase order receipt. Stock loaded at the March 2024
@@ -672,17 +673,19 @@ export const DEFAULT_WEEKLY_SPECIALS_MIN_PRICE = 80;
 export const DEFAULT_WEEKLY_SPECIALS_WAREHOUSE = 'WH';
 
 /**
- * Suppliers Searay still buys from, as Unleashed spells `Supplier.SupplierName`
- * (matched without case). Stock from any other supplier, including "Unknown"
- * and none, can be a special.
+ * Suppliers whose stock is never a special because Searay still buys from them,
+ * as Unleashed spells `Supplier.SupplierName` (matched without case). Stock from
+ * any other supplier, including "Unknown" and none, can be a special.
  */
-export const DEFAULT_WEEKLY_SPECIALS_CURRENT_SUPPLIERS = [
-  'Divya',
-  'Inah Co Ltd - 9k CZ Huggies',
-  'Forval',
-  'D.N. Jewels',
-  'DAUB A.D',
-];
+export const DEFAULT_WEEKLY_SPECIALS_CURRENT_SUPPLIERS = ['Forval', 'D.N. Jewels', 'DAUB A.D'];
+
+/**
+ * Suppliers whose stock can be a special only when nothing related has sold for
+ * much longer (office, 2026-12-07: 4 years). Unleashed's first sale is March
+ * 2024, so until March 2028 this means "no sale on record".
+ */
+export const DEFAULT_WEEKLY_SPECIALS_LONG_UNSOLD_SUPPLIERS = ['Divya', 'Inah Co Ltd - 9k CZ Huggies', 'Lotus'];
+export const DEFAULT_WEEKLY_SPECIALS_LONG_UNSOLD_MONTHS = 48;
 
 /** Bin location values in Unleashed that mean "no bin", so they relate nothing. */
 export const NO_BIN_LOCATIONS = ['', '0', 'n/a'];

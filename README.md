@@ -440,12 +440,17 @@ node scripts/new-arrivals-cli.js --apply --force  # also make removals the guard
 ### This Week Specials
 
 The `sale` collection, titled **This Week Specials**, is 48 pieces a week: 12 each of chains &
-bracelets, earrings, rings and pendants (rules from the office, 2026-10-07 and 2026-10-08).
+bracelets, earrings, rings and pendants (rules from the office, 2026-10-07, 2026-10-08 and 2026-12-07).
+
+Unleashed's sales start in March 2024, so until March 2028 "48 months without a sale" means no sale on
+record. The "in Unleashed for longer than" check stays at 24 months for every supplier: at 48, no product
+would pass it.
 
 - **Qualifies:** on the website, in stock in warehouse `WH` ("1. Warehouse"), and in Unleashed for
   longer than 24 months. Every one of its codes comes from a supplier not in
   `WEEKLY_SPECIALS_CURRENT_SUPPLIERS`; "Unknown" and no supplier count as not current.
-  Nothing **related** sold in the last 24 months (Unleashed `DaysSinceLastSale`, all warehouses).
+  Nothing **related** sold in the last 24 months, or 48 months for stock from
+  `WEEKLY_SPECIALS_LONG_UNSOLD_SUPPLIERS` (office, 2026-12-07) (Unleashed `DaysSinceLastSale`, all warehouses).
   Related means the same bin location in `WH`, which covers other lengths, sizes and alloys of a design
   (bin `FSY050` holds the 9k and 18k Franco chains in every length). A product with no bin is related to
   the other lengths and sizes of its design code. The category comes from the Shopify product type, the
@@ -814,7 +819,9 @@ Deliveries older than 5 minutes are rejected.
 | `WEEKLY_SPECIALS_UNSOLD_MONTHS` | `24` | how long a product and everything in its bin must have gone without a sale |
 | `WEEKLY_SPECIALS_MIN_PRICE` | `80` | a special's website price must be more than this many dollars |
 | `WEEKLY_SPECIALS_WAREHOUSE` | `WH` | the warehouse the stock must be in, and whose bin locations relate products |
-| `WEEKLY_SPECIALS_CURRENT_SUPPLIERS` | `Divya, Inah Co Ltd - 9k CZ Huggies, Forval, D.N. Jewels, DAUB A.D` | Unleashed supplier names Searay still buys from; their stock is never a special. Setting it replaces the list |
+| `WEEKLY_SPECIALS_LONG_UNSOLD_SUPPLIERS` | `Divya, Inah Co Ltd - 9k CZ Huggies, Lotus` | Unleashed supplier names whose stock must have gone the longer time without a related sale. Setting it replaces the list |
+| `WEEKLY_SPECIALS_LONG_UNSOLD_MONTHS` | `48` | that longer time |
+| `WEEKLY_SPECIALS_CURRENT_SUPPLIERS` | `Forval, D.N. Jewels, DAUB A.D` | Unleashed supplier names Searay still buys from; their stock is never a special. Setting it replaces the list |
 | `WEEKLY_SPECIALS_COLLECTION_HANDLE` | `sale` | the collection the timer orders |
 | `SYNC_SHOPIFY_ORDERS` | `false` | let the 5-minute timer and the order webhook create website orders in Unleashed. Off so a deploy never starts creating sales orders by itself; the CLI's `--apply` ignores it |
 | `ORDER_SYNC_SHADOW` | `false` | with `SYNC_SHOPIFY_ORDERS=true`, compare each planned order with the hub's `web#NNNN` and record a verdict instead of creating anything; the webhook only acknowledges. Trial-week setting |

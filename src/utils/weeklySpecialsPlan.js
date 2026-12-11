@@ -102,14 +102,19 @@ export function relatedKey(product, warehouseCode, productType = '') {
   return DESIGN_FAMILY_KEY_PREFIX + designFamily(product?.ProductCode, productType);
 }
 
+/** Supplier names as a set for `fromSupplier`. */
+export function supplierSet(names) {
+  return new Set(names.map(fold));
+}
+
 /**
- * Whether a supplier is one Searay still buys from.
+ * Whether a product's supplier is in `suppliers`.
  *
  * @param {object} product Unleashed product
- * @param {Set<string>} currentSuppliers lowercased supplier names
+ * @param {Set<string>} suppliers from `supplierSet`
  */
-export function fromCurrentSupplier(product, currentSuppliers) {
-  return currentSuppliers.has(fold(product?.Supplier?.SupplierName));
+export function fromSupplier(product, suppliers) {
+  return suppliers.has(fold(product?.Supplier?.SupplierName));
 }
 
 /**
@@ -152,8 +157,10 @@ function dearestFirst(a, b) {
  *   - one of them is in stock in the warehouse and priced over `minPrice`,
  *   - every one comes from a supplier not in `currentSuppliers`,
  *   - nothing related to any of them (same bin, see `relatedKey`) sold in the
- *     last `unsoldMonths` months,
- *   - the first was created before then (a new product has not had the chance), and
+ *     time since `cutoffMs`, or since `longCutoffMs` when one of them comes from
+ *     a supplier in `longUnsoldSuppliers`,
+ *   - the first was created before `cutoffMs` (a new product has not had the chance;
+ *     not `longCutoffMs`, which is before any product in Unleashed was created), and
  *   - its product type is in one of the four categories.
  * They are ranked oldest landed first, then longest unsold, then by a
  * shuffle that changes weekly, one per bin, and the first `perCategory` of
@@ -173,6 +180,8 @@ function dearestFirst(a, b) {
  *   minPrice: number,
  *   warehouseCode: string,
  *   currentSuppliers: Set<string>,
+ *   longUnsoldSuppliers: Set<string>,
+ *   longCutoffMs: number,
  *   force?: boolean,
  * }} input
  */
@@ -189,6 +198,8 @@ export function planWeeklySpecials({
   minPrice,
   warehouseCode,
   currentSuppliers,
+  longUnsoldSuppliers,
+  longCutoffMs,
   force = false,
 }) {
   const ambiguous = [];
@@ -220,7 +231,8 @@ export function planWeeklySpecials({
       productCode: product.ProductCode,
       key,
       supplier: product?.Supplier?.SupplierName ?? '',
-      current: fromCurrentSupplier(product, currentSuppliers),
+      current: fromSupplier(product, currentSuppliers),
+      longUnsold: fromSupplier(product, longUnsoldSuppliers),
       createdMs: parseUnleashedDate(product?.CreatedOn),
       qty: Number(warehouseQty.get(code) ?? 0),
       price: Number.isFinite(match.price) ? match.price : null,
@@ -228,7 +240,6 @@ export function planWeeklySpecials({
     });
   }
 
-  const soldSinceDays = (nowMs - cutoffMs) / MS_PER_DAY;
   const candidates = new Map(SPECIAL_CATEGORY_ORDER.map((category) => [category, []]));
 
   for (const listing of listings.values()) {
@@ -246,7 +257,8 @@ export function planWeeklySpecials({
       .map((key) => relatedDaysSinceSale.get(key))
       .filter((days) => days !== undefined);
     const designDaysSinceSale = designDays.length ? Math.min(...designDays) : null;
-    if (designDaysSinceSale !== null && designDaysSinceSale < soldSinceDays) continue;
+    const unsoldSinceMs = listing.codes.some((entry) => entry.longUnsold) ? longCutoffMs : cutoffMs;
+    if (designDaysSinceSale !== null && designDaysSinceSale < (nowMs - unsoldSinceMs) / MS_PER_DAY) continue;
     const created = listing.codes.map((entry) => entry.createdMs).filter((ms) => ms !== null);
     if (created.length === 0 || Math.min(...created) > cutoffMs) continue;
 

@@ -2979,7 +2979,9 @@ test('no missing images is OK; a window with no images at all is called out', ()
 const WS_NOW = Date.UTC(2026, 9, 7, 0, 0, 0);
 const WS_CUTOFF = newArrivalCutoff(WS_NOW, 24);
 const WS_DAY = 86_400_000;
-const WS_CURRENT = new Set(['divya', 'lotus']);
+const WS_LONG_CUTOFF = newArrivalCutoff(WS_NOW, 48);
+const WS_CURRENT = new Set(['forval', 'daub a.d']);
+const WS_LONG_UNSOLD = new Set(['divya', 'lotus']);
 const wsDate = (y, m, d) => `/Date(${Date.UTC(y, m - 1, d)})/`;
 const wsSku = (productId, productType, extra = {}) => ({
   productId, title: productId, productCount: 1, productType, onWebsite: true, price: 100, ...extra,
@@ -3012,6 +3014,7 @@ function wsInput({ rows, tagged = [], perCategory = 2 }) {
   return {
     products, daysSinceSale, warehouseQty, landed, skus, tagged: new Set(tagged),
     nowMs: WS_NOW, cutoffMs: WS_CUTOFF, perCategory, minPrice: 80, warehouseCode: 'WH', currentSuppliers: WS_CURRENT,
+    longUnsoldSuppliers: WS_LONG_UNSOLD, longCutoffMs: WS_LONG_CUTOFF,
   };
 }
 
@@ -3061,8 +3064,8 @@ test('specials skip current suppliers, recent sales, new products, no warehouse 
       { code: 'OK1' },
       { code: 'NOSUPPLIER', supplier: '' },
       { code: 'OLDSUPPLIER', supplier: 'Cavinato Dino SRL' },
-      { code: 'CURRENT', supplier: 'Divya' },
-      { code: 'CURRENTCASE', supplier: 'LOTUS ' },
+      { code: 'CURRENT', supplier: 'Forval' },
+      { code: 'CURRENTCASE', supplier: 'DAUB A.D ' },
       { code: 'SOLDLONGAGO', daysSinceSale: 800 },
       { code: 'SOLDRECENT', daysSinceSale: 600 },
       { code: 'NEWPRODUCT', created: wsDate(2026, 1, 1) },
@@ -3072,6 +3075,26 @@ test('specials skip current suppliers, recent sales, new products, no warehouse 
     ],
   }));
   assert.deepEqual([...plan.wanted.keys()].sort(), ['P_NOSUPPLIER', 'P_OK1', 'P_OLDSUPPLIER', 'P_SOLDLONGAGO']);
+});
+
+test('specials from the long-unsold suppliers need the longer time without a sale, variants included', () => {
+  const plan = planWeeklySpecials(wsInput({
+    perCategory: 20,
+    rows: [
+      { code: 'DIVYANEVER', supplier: 'Divya' },
+      { code: 'DIVYA5Y', supplier: 'Divya', daysSinceSale: 1825 },
+      // Two and a half years is long enough for an old supplier, not for these.
+      { code: 'DIVYA30M', supplier: 'DIVYA ', daysSinceSale: 912 },
+      { code: 'OLD30M', supplier: 'Cavinato Dino SRL', daysSinceSale: 912 },
+      // Never sold itself, but another size of it or another alloy in its bin did.
+      { code: 'LOTUSSIZEM', supplier: 'Lotus', productId: 'P_LOTUSSIZES' },
+      { code: 'LOTUSSIZEP', supplier: 'Lotus', productId: 'P_LOTUSSIZES', daysSinceSale: 912 },
+      { code: '9KLOTUS', supplier: 'Lotus', bin: 'LT1' },
+      { code: '18KLOTUS', supplier: 'Lotus', bin: 'LT1', daysSinceSale: 912, listed: false },
+      { code: 'LOTUSNEW', supplier: 'Lotus', created: wsDate(2026, 1, 1) },
+    ],
+  }));
+  assert.deepEqual([...plan.wanted.keys()].sort(), ['P_DIVYA5Y', 'P_DIVYANEVER', 'P_OLD30M']);
 });
 
 test('specials must be priced over the minimum, judged by an in-stock variant', () => {
@@ -3224,7 +3247,8 @@ test('syncWeeklySpecials tags, untags and orders most expensive first', async ()
   };
   const config = {
     weeklySpecialsUnsoldMonths: 24, weeklySpecialsPerCategory: 12, weeklySpecialsMinPrice: 80, weeklySpecialsWarehouse: 'WH',
-    weeklySpecialsCurrentSuppliers: ['Divya'], weeklySpecialsCollectionHandle: 'sale', dryRun: false,
+    weeklySpecialsCurrentSuppliers: ['Divya'], weeklySpecialsLongUnsoldSuppliers: ['Lotus'], weeklySpecialsLongUnsoldMonths: 48,
+    weeklySpecialsCollectionHandle: 'sale', dryRun: false,
   };
   const report = await syncWeeklySpecials({
     unleashed, shopify, config, log: QUIET_LOG, apply: true, nowMs: WS_NOW, settleMs: 0,
@@ -3246,7 +3270,8 @@ test('syncWeeklySpecials tags, untags and orders most expensive first', async ()
 
 test('the specials email lists the picks and warns on a short category', () => {
   const report = {
-    perCategory: 12, minPrice: 80, warehouse: 'WH', unsoldSince: '2024-10-07', qualifying: 3, currentSuppliers: ['Divya'],
+    perCategory: 12, minPrice: 80, warehouse: 'WH', unsoldSince: '2024-10-07', qualifying: 3, currentSuppliers: ['Forval'],
+    longUnsoldSuppliers: ['Divya', 'Lotus'], longUnsoldSince: '2022-10-07',
     specials: [{
       category: SPECIAL_CATEGORY.RINGS, code: '9KX1', title: 'Ring, gold', supplier: 'Hem', price: 129.5,
       landed: 'before Mar 2024', lastSold: 'no sale on record',
@@ -3258,6 +3283,7 @@ test('the specials email lists the picks and warns on a short category', () => {
   assert.equal(summary.health, SYNC_HEALTH.WARN);
   assert.ok(summary.subject.includes('1 on this week'));
   assert.ok(summary.text.includes('Earrings: only 0 of 12'));
+  assert.ok(summary.text.includes('since 2022-10-07 for Divya, Lotus'));
   assert.ok(summary.text.includes('9KX1'));
   assert.ok(summary.text.includes('Divya'));
   assert.ok(summary.text.includes('priced over $80'));
