@@ -608,6 +608,14 @@ export const COLLECTION_SORT_MANUAL = 'MANUAL';
 
 /** Seconds Shopify takes to move freshly tagged products into a smart collection. */
 export const SMART_COLLECTION_SETTLE_MS = 15_000;
+/**
+ * Waiting for a smart collection to show exactly the tagged products before
+ * ordering it: Shopify took minutes, not seconds, on 2026-12-11, and products
+ * that arrive after the ordering sit at the end out of order. Checked every
+ * poll, given up after the max (the function timeout is 10 minutes).
+ */
+export const SMART_COLLECTION_SETTLE_POLL_MS = 20_000;
+export const SMART_COLLECTION_SETTLE_MAX_MS = 300_000;
 
 /**
  * Weekly "products without images" list (2026-10-05): the office needs telling
@@ -669,6 +677,11 @@ export const DEFAULT_WEEKLY_SPECIALS_PER_CATEGORY = 12;
 export const DEFAULT_WEEKLY_SPECIALS_UNSOLD_MONTHS = 24;
 /** A special must cost more than this on the website (Shopify variant price, AUD). */
 export const DEFAULT_WEEKLY_SPECIALS_MIN_PRICE = 80;
+/**
+ * Whole pieces a special needs in the warehouse. Unleashed keeps half pairs
+ * (0.5 of an earring pair); Shopify counts those as 0, so they never show.
+ */
+export const WEEKLY_SPECIALS_MIN_QTY = 1;
 /** "1. Warehouse", the stock the office can pick from. */
 export const DEFAULT_WEEKLY_SPECIALS_WAREHOUSE = 'WH';
 

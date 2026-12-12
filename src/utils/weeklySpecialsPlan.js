@@ -9,6 +9,7 @@ import {
   SPECIALS_WEEK_START_OFFSET_MS,
   SPECIAL_CATEGORY_ORDER,
   SPECIAL_CATEGORY_TYPE_WORDS,
+  WEEKLY_SPECIALS_MIN_QTY,
 } from '../constants/index.js';
 import { normaliseCode } from './audit.js';
 import { parseUnleashedDate } from './customerNotesPlan.js';
@@ -154,7 +155,7 @@ function dearestFirst(a, b) {
  * get there.
  *
  * A website product qualifies when, across all its Unleashed codes:
- *   - one of them is in stock in the warehouse and priced over `minPrice`,
+ *   - one of them has a whole piece in the warehouse and is priced over `minPrice`,
  *   - every one comes from a supplier not in `currentSuppliers`,
  *   - nothing related to any of them (same bin, see `relatedKey`) sold in the
  *     time since `cutoffMs`, or since `longCutoffMs` when one of them comes from
@@ -248,7 +249,7 @@ export function planWeeklySpecials({
     if (!category) continue;
     // The dearest in-stock variant over the minimum stands for the product.
     const inStock = listing.codes
-      .filter((entry) => entry.qty > 0 && entry.price !== null && entry.price > minPrice)
+      .filter((entry) => entry.qty >= WEEKLY_SPECIALS_MIN_QTY && entry.price !== null && entry.price > minPrice)
       .sort((a, b) => b.price - a.price);
     if (inStock.length === 0) continue;
     if (listing.codes.some((entry) => entry.current)) continue;

@@ -2,14 +2,14 @@ import {
   LANDED_BEFORE_UNLEASHED,
   MS_PER_DAY,
   NO_SALE_ON_RECORD,
-  SMART_COLLECTION_SETTLE_MS,
+  SMART_COLLECTION_SETTLE_MAX_MS,
+  SMART_COLLECTION_SETTLE_POLL_MS,
   SPECIAL_CATEGORY_ORDER,
   WEEKLY_SPECIAL_OUTCOME,
   WEEKLY_SPECIAL_TAG,
 } from '../constants/index.js';
-import { sleep } from './http.js';
 import { summarise } from './logger.js';
-import { applyTagChanges, orderCollection } from './newArrivals.js';
+import { applyTagChanges, orderCollection, waitForCollection } from './newArrivals.js';
 import { newArrivalCutoff } from './newArrivalsPlan.js';
 import { byCode, landedDates, planWeeklySpecials, supplierSet } from './weeklySpecialsPlan.js';
 
@@ -38,7 +38,10 @@ const describeSpecial = (change) => ({
  *
  * `apply` is the write switch; `config.dryRun` wins over it.
  *
- * @param {{ unleashed: object, shopify: object, config: object, log: object, apply: boolean, force?: boolean, nowMs?: number, settleMs?: number }} input
+ * Before ordering, waits (checking every `settlePollMs`, at most `settleMaxMs`)
+ * for the collection to hold exactly the picks, so late arrivals are ordered too.
+ *
+ * @param {{ unleashed: object, shopify: object, config: object, log: object, apply: boolean, force?: boolean, nowMs?: number, settlePollMs?: number, settleMaxMs?: number }} input
  */
 export async function syncWeeklySpecials({
   unleashed,
@@ -48,7 +51,8 @@ export async function syncWeeklySpecials({
   apply,
   force = false,
   nowMs = Date.now(),
-  settleMs = SMART_COLLECTION_SETTLE_MS,
+  settlePollMs = SMART_COLLECTION_SETTLE_POLL_MS,
+  settleMaxMs = SMART_COLLECTION_SETTLE_MAX_MS,
 }) {
   const writes = apply && !config.dryRun;
   const cutoffMs = newArrivalCutoff(nowMs, config.weeklySpecialsUnsoldMonths);
@@ -95,10 +99,25 @@ export async function syncWeeklySpecials({
     describe: describeSpecial,
   });
   const tagsChanged = results.some((result) => result.outcome !== WEEKLY_SPECIAL_OUTCOME.DRY_RUN);
-  if (tagsChanged && settleMs > 0) await sleep(settleMs);
 
   let ordering;
+  let settle = null;
   try {
+    if (tagsChanged) {
+      settle = await waitForCollection({
+        shopify,
+        handle: config.weeklySpecialsCollectionHandle,
+        wanted: plan.wanted,
+        pollMs: settlePollMs,
+        maxMs: settleMaxMs,
+      });
+      if (!settle.settled) {
+        log.warn?.(
+          `${LABEL}: collection still updating after ${Math.round(settle.waitedMs / 1000)}s ` +
+            `(${settle.missing.length} missing, ${settle.extra.length} extra); ordering what is there`,
+        );
+      }
+    }
     ordering = await orderCollection({
       shopify,
       handle: config.weeklySpecialsCollectionHandle,
@@ -111,6 +130,14 @@ export async function syncWeeklySpecials({
     });
   } catch (error) {
     ordering = { status: `failed — ${error.message}` };
+  }
+  if (settle && !settle.settled) {
+    ordering = {
+      ...ordering,
+      status:
+        `${ordering.status}; collection still updating after ${Math.round(settle.waitedMs / 60_000)} min ` +
+        `(${settle.missing.length} not in yet, ${settle.extra.length} not out yet), so the order may be off`,
+    };
   }
 
   const specials = [...plan.wanted.values()]

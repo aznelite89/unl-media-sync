@@ -446,7 +446,8 @@ Unleashed's sales start in March 2024, so until March 2028 "48 months without a 
 record. The "in Unleashed for longer than" check stays at 24 months for every supplier: at 48, no product
 would pass it.
 
-- **Qualifies:** on the website, in stock in warehouse `WH` ("1. Warehouse"), and in Unleashed for
+- **Qualifies:** on the website, at least one whole piece in warehouse `WH` ("1. Warehouse"; half an
+  earring pair is 0 on Shopify, so it never shows), and in Unleashed for
   longer than 24 months. Every one of its codes comes from a supplier not in
   `WEEKLY_SPECIALS_CURRENT_SUPPLIERS`; "Unknown" and no supplier count as not current.
   Nothing **related** sold in the last 24 months, or 48 months for stock from
@@ -462,6 +463,10 @@ would pass it.
   remaining ties are shuffled once a week (weeks start Monday 00:00 AEST), so the collection changes
   each Monday. One product per bin is picked.
 - **Collection order:** most expensive first, by that variant's Shopify price.
+  Shopify takes minutes to move retagged products in and out, and a product that arrives after the
+  ordering sits at the end. So the job checks the collection every 20 seconds until it holds exactly the
+  picks, for at most 5 minutes, then orders it. If it is still updating then, it orders what is there and
+  the run log says so; the next run puts it right.
 - **Free shipping:** the collection description offers code `SPECIALSHIP`, a Shopify free shipping code
   on orders over $80. Shopify Basic cannot limit a shipping code to carts holding a special (that needs
   a Shopify Function, and custom apps with Functions need Plus), so the $80 minimum stands in: every

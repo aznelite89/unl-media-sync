@@ -86,6 +86,33 @@ export async function applyTagChanges({
 }
 
 /**
+ * Waits until the smart collection `handle` holds exactly the `wanted`
+ * products, checking every `pollMs` for at most `maxMs`. Shopify moves freshly
+ * (un)tagged products in and out over minutes, and one that arrives after the
+ * ordering lands at the end. Returns whether it settled and what was still
+ * missing or extra at the last check; ordering goes ahead either way.
+ *
+ * @param {{ shopify: object, handle: string, wanted: Map<string, object>, pollMs: number, maxMs: number, nowFn?: () => number }} input
+ */
+export async function waitForCollection({ shopify, handle, wanted, pollMs, maxMs, nowFn = Date.now }) {
+  const startMs = nowFn();
+  let missing = [];
+  let extra = [];
+  do {
+    await sleep(pollMs);
+    const collection = await shopify.getCollectionProducts(handle, {
+      maxProducts: NEW_ARRIVAL_COLLECTION_MAX_PRODUCTS,
+    });
+    if (!collection) return { settled: false, waitedMs: nowFn() - startMs, missing: [...wanted.keys()], extra: [] };
+    const present = new Set(collection.productIds);
+    missing = [...wanted.keys()].filter((productId) => !present.has(productId));
+    extra = collection.productIds.filter((productId) => !wanted.has(productId));
+    if (missing.length === 0 && extra.length === 0) return { settled: true, waitedMs: nowFn() - startMs, missing, extra };
+  } while (nowFn() - startMs < maxMs);
+  return { settled: false, waitedMs: nowFn() - startMs, missing, extra };
+}
+
+/**
  * Puts the collection newest first by `dateOf` each wanted entry. Only when it
  * is sorted manually: any other sort means someone chose it in Shopify admin,
  * and Shopify would refuse the moves anyway.

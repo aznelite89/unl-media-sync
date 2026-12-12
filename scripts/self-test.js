@@ -77,7 +77,7 @@ import {
   recentCodes,
   reorderMoves,
 } from '../src/utils/newArrivalsPlan.js';
-import { syncNewArrivals } from '../src/utils/newArrivals.js';
+import { syncNewArrivals, waitForCollection } from '../src/utils/newArrivals.js';
 import { SPECIAL_CATEGORY, WEEKLY_SPECIAL_TAG } from '../src/constants/index.js';
 import {
   designFamily,
@@ -3070,6 +3070,8 @@ test('specials skip current suppliers, recent sales, new products, no warehouse 
       { code: 'SOLDRECENT', daysSinceSale: 600 },
       { code: 'NEWPRODUCT', created: wsDate(2026, 1, 1) },
       { code: 'NOSTOCK', qty: 0 },
+      // Half an earring pair: Shopify shows 0, so it never appears in the collection.
+      { code: 'HALFPAIR', qty: 0.5 },
       { code: 'HIDDEN', sku: { onWebsite: false } },
       { code: 'FINDING', type: 'Findings' },
     ],
@@ -3251,7 +3253,7 @@ test('syncWeeklySpecials tags, untags and orders most expensive first', async ()
     weeklySpecialsCollectionHandle: 'sale', dryRun: false,
   };
   const report = await syncWeeklySpecials({
-    unleashed, shopify, config, log: QUIET_LOG, apply: true, nowMs: WS_NOW, settleMs: 0,
+    unleashed, shopify, config, log: QUIET_LOG, apply: true, nowMs: WS_NOW, settlePollMs: 0, settleMaxMs: 0,
   });
   assert.deepEqual(calls.add.sort(), ['P_RA', 'P_RB']);
   assert.deepEqual(calls.remove, ['P_LAST']);
@@ -3262,10 +3264,39 @@ test('syncWeeklySpecials tags, untags and orders most expensive first', async ()
   ]);
 
   const dry = await syncWeeklySpecials({
-    unleashed, shopify, config: { ...config, dryRun: true }, log: QUIET_LOG, apply: true, nowMs: WS_NOW, settleMs: 0,
+    unleashed, shopify, config: { ...config, dryRun: true }, log: QUIET_LOG, apply: true, nowMs: WS_NOW, settlePollMs: 0, settleMaxMs: 0,
   });
   assert.equal(calls.add.length, 2);
   assert.equal(dry.dryRun, true);
+
+  const lagging = await syncWeeklySpecials({
+    unleashed,
+    shopify: { ...shopify, async getCollectionProducts() {
+      return { id: 'C', sortOrder: 'MANUAL', rules: [], productIds: ['P_LAST', 'P_RA'] };
+    } },
+    config, log: QUIET_LOG, apply: true, nowMs: WS_NOW, settlePollMs: 0, settleMaxMs: 0,
+  });
+  assert.ok(lagging.ordering.status.includes('1 not in yet, 1 not out yet'));
+});
+
+test('waiting for a smart collection stops once it holds exactly the picks, or gives up', async () => {
+  const wanted = new Map([['P_A', {}], ['P_B', {}]]);
+  const reads = [['P_OLD', 'P_A'], ['P_A'], ['P_A', 'P_B'], ['P_A', 'P_B']];
+  let clock = 0;
+  const shopify = {
+    async getCollectionProducts() {
+      clock += 20;
+      return { id: 'C', sortOrder: 'MANUAL', productIds: reads.shift() };
+    },
+  };
+  const settled = await waitForCollection({ shopify, handle: 'sale', wanted, pollMs: 0, maxMs: 1000, nowFn: () => clock });
+  assert.deepEqual(settled, { settled: true, waitedMs: 60, missing: [], extra: [] });
+  assert.equal(reads.length, 1, 'stops reading once settled');
+
+  clock = 0;
+  const stuck = { async getCollectionProducts() { clock += 20; return { id: 'C', productIds: ['P_OLD', 'P_A'] }; } };
+  const gaveUp = await waitForCollection({ shopify: stuck, handle: 'sale', wanted, pollMs: 0, maxMs: 50, nowFn: () => clock });
+  assert.deepEqual(gaveUp, { settled: false, waitedMs: 60, missing: ['P_B'], extra: ['P_OLD'] });
 });
 
 test('the specials email lists the picks and warns on a short category', () => {

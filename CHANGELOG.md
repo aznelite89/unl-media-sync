@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-12
+
+### Fixed
+- This Week Specials needs a whole piece in the warehouse; half pairs (0.5) were picked but Shopify shows them as 0, so they never appeared
+- This Week Specials waits for the collection to hold exactly the picks (checked every 20s, up to 5 min) before ordering it, so late arrivals are no longer left at the end
+
 ## 2026-12-11
 
 ### Changed
